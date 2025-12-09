@@ -19,7 +19,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Profiles table (extends Supabase auth.users)
 -- Links to auth.users via user_id foreign key
-CREATE TABLE profiles (
+CREATE TABLE IF NOT EXISTS profiles (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
     name VARCHAR(50) NOT NULL,
@@ -37,7 +37,7 @@ COMMENT ON COLUMN profiles.role IS 'User role: reader, librarian, or admin';
 COMMENT ON COLUMN profiles.status IS 'Account status: pending (awaiting approval), active, or inactive';
 
 -- Book Categories table
-CREATE TABLE book_categories (
+CREATE TABLE IF NOT EXISTS book_categories (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(50) NOT NULL UNIQUE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
@@ -47,7 +47,7 @@ CREATE TABLE book_categories (
 COMMENT ON TABLE book_categories IS 'Categories for organizing books';
 
 -- Books table
-CREATE TABLE books (
+CREATE TABLE IF NOT EXISTS books (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     title VARCHAR(100) NOT NULL,
     author VARCHAR(100) NOT NULL,
@@ -71,7 +71,7 @@ COMMENT ON COLUMN books.available_quantity IS 'Copies currently available for bo
 COMMENT ON COLUMN books.borrowed_quantity IS 'Copies currently borrowed';
 
 -- Borrowings table (loan requests and records)
-CREATE TABLE borrowings (
+CREATE TABLE IF NOT EXISTS borrowings (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     book_id UUID NOT NULL REFERENCES books(id) ON DELETE RESTRICT,
@@ -98,7 +98,7 @@ COMMENT ON COLUMN borrowings.extension_count IS 'Number of extensions (max 1, +7
 COMMENT ON COLUMN borrowings.return_condition IS 'Condition when returned: normal, damaged, or lost';
 
 -- Return Requests table
-CREATE TABLE return_requests (
+CREATE TABLE IF NOT EXISTS return_requests (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     borrowing_id UUID NOT NULL REFERENCES borrowings(id) ON DELETE CASCADE,
     status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'rejected')),
@@ -113,7 +113,7 @@ COMMENT ON TABLE return_requests IS 'Return requests created by readers, confirm
 COMMENT ON COLUMN return_requests.status IS 'Return request status: pending, confirmed, rejected';
 
 -- Fine Levels table
-CREATE TABLE fine_levels (
+CREATE TABLE IF NOT EXISTS fine_levels (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(25) NOT NULL,
     amount DECIMAL(10, 2) NOT NULL CHECK (amount > 0),
@@ -125,7 +125,7 @@ CREATE TABLE fine_levels (
 COMMENT ON TABLE fine_levels IS 'Configurable fine levels managed by admins';
 
 -- Fines table
-CREATE TABLE fines (
+CREATE TABLE IF NOT EXISTS fines (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     borrowing_id UUID REFERENCES borrowings(id) ON DELETE SET NULL,
@@ -152,48 +152,48 @@ COMMENT ON COLUMN fines.reason IS 'Fine reason: late_return, damage, or lost';
 -- =====================================================
 
 -- Profiles indexes
-CREATE INDEX idx_profiles_user_id ON profiles(user_id);
-CREATE INDEX idx_profiles_role ON profiles(role);
-CREATE INDEX idx_profiles_status ON profiles(status);
-CREATE INDEX idx_profiles_role_status ON profiles(role, status);
+CREATE INDEX IF NOT EXISTS idx_profiles_user_id ON profiles(user_id);
+CREATE INDEX IF NOT EXISTS idx_profiles_role ON profiles(role);
+CREATE INDEX IF NOT EXISTS idx_profiles_status ON profiles(status);
+CREATE INDEX IF NOT EXISTS idx_profiles_role_status ON profiles(role, status);
 
 -- Book Categories indexes
-CREATE INDEX idx_book_categories_name ON book_categories(name);
+CREATE INDEX IF NOT EXISTS idx_book_categories_name ON book_categories(name);
 
 -- Books indexes
-CREATE INDEX idx_books_category_id ON books(category_id);
-CREATE INDEX idx_books_status ON books(status);
-CREATE INDEX idx_books_category_status ON books(category_id, status);
-CREATE INDEX idx_books_title ON books(title);
-CREATE INDEX idx_books_author ON books(author);
-CREATE INDEX idx_books_isbn ON books(isbn) WHERE isbn IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_books_category_id ON books(category_id);
+CREATE INDEX IF NOT EXISTS idx_books_status ON books(status);
+CREATE INDEX IF NOT EXISTS idx_books_category_status ON books(category_id, status);
+CREATE INDEX IF NOT EXISTS idx_books_title ON books(title);
+CREATE INDEX IF NOT EXISTS idx_books_author ON books(author);
+CREATE INDEX IF NOT EXISTS idx_books_isbn ON books(isbn) WHERE isbn IS NOT NULL;
 
 -- Borrowings indexes
-CREATE INDEX idx_borrowings_user_id ON borrowings(user_id);
-CREATE INDEX idx_borrowings_book_id ON borrowings(book_id);
-CREATE INDEX idx_borrowings_status ON borrowings(status);
-CREATE INDEX idx_borrowings_user_status ON borrowings(user_id, status);
-CREATE INDEX idx_borrowings_book_status ON borrowings(book_id, status);
-CREATE INDEX idx_borrowings_due_date ON borrowings(due_date) WHERE status IN ('borrowed', 'overdue');
-CREATE INDEX idx_borrowings_requested_at ON borrowings(requested_at);
+CREATE INDEX IF NOT EXISTS idx_borrowings_user_id ON borrowings(user_id);
+CREATE INDEX IF NOT EXISTS idx_borrowings_book_id ON borrowings(book_id);
+CREATE INDEX IF NOT EXISTS idx_borrowings_status ON borrowings(status);
+CREATE INDEX IF NOT EXISTS idx_borrowings_user_status ON borrowings(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_borrowings_book_status ON borrowings(book_id, status);
+CREATE INDEX IF NOT EXISTS idx_borrowings_due_date ON borrowings(due_date) WHERE status IN ('borrowed', 'overdue');
+CREATE INDEX IF NOT EXISTS idx_borrowings_requested_at ON borrowings(requested_at);
 
 -- Return Requests indexes
-CREATE INDEX idx_return_requests_borrowing_id ON return_requests(borrowing_id);
-CREATE INDEX idx_return_requests_status ON return_requests(status);
-CREATE INDEX idx_return_requests_pending ON return_requests(status, requested_at) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_return_requests_borrowing_id ON return_requests(borrowing_id);
+CREATE INDEX IF NOT EXISTS idx_return_requests_status ON return_requests(status);
+CREATE INDEX IF NOT EXISTS idx_return_requests_pending ON return_requests(status, requested_at) WHERE status = 'pending';
 -- Ensure only one pending return request per borrowing
-CREATE UNIQUE INDEX idx_return_requests_unique_pending ON return_requests(borrowing_id) WHERE status = 'pending';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_return_requests_unique_pending ON return_requests(borrowing_id) WHERE status = 'pending';
 
 -- Fine Levels indexes
-CREATE INDEX idx_fine_levels_effective_date ON fine_levels(effective_date);
+CREATE INDEX IF NOT EXISTS idx_fine_levels_effective_date ON fine_levels(effective_date);
 
 -- Fines indexes
-CREATE INDEX idx_fines_user_id ON fines(user_id);
-CREATE INDEX idx_fines_borrowing_id ON fines(borrowing_id);
-CREATE INDEX idx_fines_fine_level_id ON fines(fine_level_id);
-CREATE INDEX idx_fines_status ON fines(status);
-CREATE INDEX idx_fines_user_status ON fines(user_id, status);
-CREATE INDEX idx_fines_fine_date ON fines(fine_date);
+CREATE INDEX IF NOT EXISTS idx_fines_user_id ON fines(user_id);
+CREATE INDEX IF NOT EXISTS idx_fines_borrowing_id ON fines(borrowing_id);
+CREATE INDEX IF NOT EXISTS idx_fines_fine_level_id ON fines(fine_level_id);
+CREATE INDEX IF NOT EXISTS idx_fines_status ON fines(status);
+CREATE INDEX IF NOT EXISTS idx_fines_user_status ON fines(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_fines_fine_date ON fines(fine_date);
 
 -- =====================================================
 -- 3. FUNCTIONS & TRIGGERS
@@ -209,36 +209,43 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Apply updated_at triggers to all tables
+DROP TRIGGER IF EXISTS update_profiles_updated_at ON profiles;
 CREATE TRIGGER update_profiles_updated_at
     BEFORE UPDATE ON profiles
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_book_categories_updated_at ON book_categories;
 CREATE TRIGGER update_book_categories_updated_at
     BEFORE UPDATE ON book_categories
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_books_updated_at ON books;
 CREATE TRIGGER update_books_updated_at
     BEFORE UPDATE ON books
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_borrowings_updated_at ON borrowings;
 CREATE TRIGGER update_borrowings_updated_at
     BEFORE UPDATE ON borrowings
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_return_requests_updated_at ON return_requests;
 CREATE TRIGGER update_return_requests_updated_at
     BEFORE UPDATE ON return_requests
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_fine_levels_updated_at ON fine_levels;
 CREATE TRIGGER update_fine_levels_updated_at
     BEFORE UPDATE ON fine_levels
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_fines_updated_at ON fines;
 CREATE TRIGGER update_fines_updated_at
     BEFORE UPDATE ON fines
     FOR EACH ROW
@@ -255,6 +262,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS set_borrowing_due_date_trigger ON borrowings;
 CREATE TRIGGER set_borrowing_due_date_trigger
     BEFORE UPDATE ON borrowings
     FOR EACH ROW
@@ -286,6 +294,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS update_book_quantities_trigger ON borrowings;
 CREATE TRIGGER update_book_quantities_trigger
     AFTER UPDATE ON borrowings
     FOR EACH ROW
@@ -302,6 +311,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS check_overdue_status_trigger ON borrowings;
 CREATE TRIGGER check_overdue_status_trigger
     BEFORE UPDATE ON borrowings
     FOR EACH ROW
@@ -326,17 +336,20 @@ ALTER TABLE fines ENABLE ROW LEVEL SECURITY;
 
 -- Profiles Policies
 -- Users can view their own profile
+DROP POLICY IF EXISTS "Users can view own profile" ON profiles;
 CREATE POLICY "Users can view own profile"
     ON profiles FOR SELECT
     USING (auth.uid() = user_id);
 
 -- Users can update their own profile (except role and status)
+DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
 CREATE POLICY "Users can update own profile"
     ON profiles FOR UPDATE
     USING (auth.uid() = user_id)
     WITH CHECK (auth.uid() = user_id);
 
 -- Librarians and admins can view all profiles
+DROP POLICY IF EXISTS "Librarians and admins can view all profiles" ON profiles;
 CREATE POLICY "Librarians and admins can view all profiles"
     ON profiles FOR SELECT
     USING (
@@ -348,6 +361,7 @@ CREATE POLICY "Librarians and admins can view all profiles"
     );
 
 -- Admins can update any profile (including role and status)
+DROP POLICY IF EXISTS "Admins can update any profile" ON profiles;
 CREATE POLICY "Admins can update any profile"
     ON profiles FOR UPDATE
     USING (
@@ -360,11 +374,13 @@ CREATE POLICY "Admins can update any profile"
 
 -- Book Categories Policies
 -- Everyone can view categories (public access for book browsing)
+DROP POLICY IF EXISTS "Everyone can view categories" ON book_categories;
 CREATE POLICY "Everyone can view categories"
     ON book_categories FOR SELECT
     USING (true);
 
 -- Only librarians and admins can insert/update/delete categories
+DROP POLICY IF EXISTS "Librarians and admins can manage categories" ON book_categories;
 CREATE POLICY "Librarians and admins can manage categories"
     ON book_categories FOR ALL
     USING (
@@ -377,11 +393,13 @@ CREATE POLICY "Librarians and admins can manage categories"
 
 -- Books Policies
 -- Everyone can view books (public access for book browsing)
+DROP POLICY IF EXISTS "Everyone can view books" ON books;
 CREATE POLICY "Everyone can view books"
     ON books FOR SELECT
     USING (true);
 
 -- Only librarians and admins can insert/update/delete books
+DROP POLICY IF EXISTS "Librarians and admins can manage books" ON books;
 CREATE POLICY "Librarians and admins can manage books"
     ON books FOR ALL
     USING (
@@ -394,6 +412,7 @@ CREATE POLICY "Librarians and admins can manage books"
 
 -- Borrowings Policies
 -- Users can view their own borrowings
+DROP POLICY IF EXISTS "Users can view own borrowings" ON borrowings;
 CREATE POLICY "Users can view own borrowings"
     ON borrowings FOR SELECT
     USING (
@@ -403,6 +422,7 @@ CREATE POLICY "Users can view own borrowings"
     );
 
 -- Users can create borrowing requests
+DROP POLICY IF EXISTS "Users can create borrowing requests" ON borrowings;
 CREATE POLICY "Users can create borrowing requests"
     ON borrowings FOR INSERT
     WITH CHECK (
@@ -412,6 +432,7 @@ CREATE POLICY "Users can create borrowing requests"
     );
 
 -- Librarians and admins can view all borrowings
+DROP POLICY IF EXISTS "Librarians and admins can view all borrowings" ON borrowings;
 CREATE POLICY "Librarians and admins can view all borrowings"
     ON borrowings FOR SELECT
     USING (
@@ -423,6 +444,7 @@ CREATE POLICY "Librarians and admins can view all borrowings"
     );
 
 -- Librarians and admins can update borrowings (approve/reject/confirm return)
+DROP POLICY IF EXISTS "Librarians and admins can update borrowings" ON borrowings;
 CREATE POLICY "Librarians and admins can update borrowings"
     ON borrowings FOR UPDATE
     USING (
@@ -435,6 +457,7 @@ CREATE POLICY "Librarians and admins can update borrowings"
 
 -- Return Requests Policies
 -- Users can view their own return requests
+DROP POLICY IF EXISTS "Users can view own return requests" ON return_requests;
 CREATE POLICY "Users can view own return requests"
     ON return_requests FOR SELECT
     USING (
@@ -447,6 +470,7 @@ CREATE POLICY "Users can view own return requests"
     );
 
 -- Users can create return requests for their own borrowings
+DROP POLICY IF EXISTS "Users can create return requests" ON return_requests;
 CREATE POLICY "Users can create return requests"
     ON return_requests FOR INSERT
     WITH CHECK (
@@ -460,6 +484,7 @@ CREATE POLICY "Users can create return requests"
     );
 
 -- Librarians and admins can view all return requests
+DROP POLICY IF EXISTS "Librarians and admins can view all return requests" ON return_requests;
 CREATE POLICY "Librarians and admins can view all return requests"
     ON return_requests FOR SELECT
     USING (
@@ -471,6 +496,7 @@ CREATE POLICY "Librarians and admins can view all return requests"
     );
 
 -- Librarians and admins can update return requests (confirm return)
+DROP POLICY IF EXISTS "Librarians and admins can update return requests" ON return_requests;
 CREATE POLICY "Librarians and admins can update return requests"
     ON return_requests FOR UPDATE
     USING (
@@ -483,11 +509,13 @@ CREATE POLICY "Librarians and admins can update return requests"
 
 -- Fine Levels Policies
 -- Everyone can view fine levels (for transparency)
+DROP POLICY IF EXISTS "Everyone can view fine levels" ON fine_levels;
 CREATE POLICY "Everyone can view fine levels"
     ON fine_levels FOR SELECT
     USING (true);
 
 -- Only admins can manage fine levels
+DROP POLICY IF EXISTS "Admins can manage fine levels" ON fine_levels;
 CREATE POLICY "Admins can manage fine levels"
     ON fine_levels FOR ALL
     USING (
@@ -500,6 +528,7 @@ CREATE POLICY "Admins can manage fine levels"
 
 -- Fines Policies
 -- Users can view their own fines
+DROP POLICY IF EXISTS "Users can view own fines" ON fines;
 CREATE POLICY "Users can view own fines"
     ON fines FOR SELECT
     USING (
@@ -509,6 +538,7 @@ CREATE POLICY "Users can view own fines"
     );
 
 -- Users can update their own fines (mark as paid, request confirmation)
+DROP POLICY IF EXISTS "Users can update own fines" ON fines;
 CREATE POLICY "Users can update own fines"
     ON fines FOR UPDATE
     USING (
@@ -523,6 +553,7 @@ CREATE POLICY "Users can update own fines"
     );
 
 -- Librarians and admins can view all fines
+DROP POLICY IF EXISTS "Librarians and admins can view all fines" ON fines;
 CREATE POLICY "Librarians and admins can view all fines"
     ON fines FOR SELECT
     USING (
@@ -534,6 +565,7 @@ CREATE POLICY "Librarians and admins can view all fines"
     );
 
 -- Librarians and admins can insert fines (when confirming returns)
+DROP POLICY IF EXISTS "Librarians and admins can create fines" ON fines;
 CREATE POLICY "Librarians and admins can create fines"
     ON fines FOR INSERT
     WITH CHECK (
@@ -545,6 +577,7 @@ CREATE POLICY "Librarians and admins can create fines"
     );
 
 -- Librarians and admins can update fines (confirm payment, reject)
+DROP POLICY IF EXISTS "Librarians and admins can update fines" ON fines;
 CREATE POLICY "Librarians and admins can update fines"
     ON fines FOR UPDATE
     USING (
@@ -558,4 +591,3 @@ CREATE POLICY "Librarians and admins can update fines"
 -- =====================================================
 -- END OF MIGRATION
 -- =====================================================
-

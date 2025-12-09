@@ -1,0 +1,150 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+  schemas  = ["public"]
+}
+
+model Profile {
+  id        String   @id @default(uuid())
+  userId    String   @unique @map("user_id")
+  name      String   @db.VarChar(50)
+  phone     String?  @db.VarChar(20)
+  address   String?  @db.VarChar(255)
+  role      String   @default("reader") @db.VarChar(20) // reader, librarian, admin
+  status    String   @default("pending") @db.VarChar(20) // pending, active, inactive
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  borrowings Borrowing[]
+  fines      Fine[]
+
+  @@map("profiles")
+  @@schema("public")
+}
+
+model BookCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  books Book[]
+
+  @@map("book_categories")
+  @@schema("public")
+}
+
+model Book {
+  id                String   @id @default(uuid())
+  title             String   @db.VarChar(100)
+  author            String   @db.VarChar(100)
+  isbn              String?  @db.VarChar(17)
+  publicationYear   Int      @map("publication_year")
+  description       String   @db.Text
+  categoryId        String   @map("category_id")
+  totalQuantity     Int      @default(0) @map("total_quantity")
+  availableQuantity Int      @default(0) @map("available_quantity")
+  borrowedQuantity  Int      @default(0) @map("borrowed_quantity")
+  status            String   @default("available") @db.VarChar(20)
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  category   BookCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  borrowings Borrowing[]
+
+  @@map("books")
+  @@schema("public")
+}
+
+model Borrowing {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  bookId          String    @map("book_id")
+  loanPeriodDays  Int       @default(14) @map("loan_period_days")
+  dueDate         DateTime? @map("due_date") @db.Date
+  status          String    @default("pending") @db.VarChar(20)
+  requestedAt     DateTime  @default(now()) @map("requested_at")
+  confirmedAt     DateTime? @map("confirmed_at")
+  confirmedBy     String?   @map("confirmed_by")
+  rejectedAt      DateTime? @map("rejected_at")
+  rejectedBy      String?   @map("rejected_by")
+  rejectionReason String?   @map("rejection_reason") @db.Text
+  returnedAt      DateTime? @map("returned_at")
+  returnCondition String?   @map("return_condition") @db.VarChar(20)
+  extendedAt      DateTime? @map("extended_at")
+  extensionCount  Int       @default(0) @map("extension_count")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user   Profile        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book   Book           @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  returnRequests ReturnRequest[]
+  fines          Fine[]
+
+  @@map("borrowings")
+  @@schema("public")
+}
+
+model ReturnRequest {
+  id          String    @id @default(uuid())
+  borrowingId String    @map("borrowing_id")
+  status      String    @default("pending") @db.VarChar(20)
+  requestedAt DateTime  @default(now()) @map("requested_at")
+  confirmedAt DateTime? @map("confirmed_at")
+  confirmedBy String?   @map("confirmed_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  borrowing Borrowing @relation(fields: [borrowingId], references: [id], onDelete: Cascade)
+
+  @@map("return_requests")
+  @@schema("public")
+}
+
+model FineLevel {
+  id           String    @id @default(uuid())
+  name         String    @db.VarChar(25)
+  amount       Decimal   @db.Decimal(10, 2)
+  effectiveDate DateTime @default(now()) @map("effective_date") @db.Date
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  fines Fine[]
+
+  @@map("fine_levels")
+  @@schema("public")
+}
+
+model Fine {
+  id                  String    @id @default(uuid())
+  userId              String    @map("user_id")
+  borrowingId         String?   @map("borrowing_id")
+  fineLevelId         String    @map("fine_level_id")
+  reason              String    @db.VarChar(20)
+  amount              Decimal   @db.Decimal(10, 2)
+  fineDate            DateTime  @default(now()) @map("fine_date") @db.Date
+  status              String    @default("unpaid") @db.VarChar(20)
+  paymentRequestedAt  DateTime? @map("payment_requested_at")
+  paymentConfirmedAt DateTime? @map("payment_confirmed_at")
+  paymentConfirmedBy  String?   @map("payment_confirmed_by")
+  rejectionReason     String?   @map("rejection_reason") @db.Text
+  notes               String?   @db.Text
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  user      Profile    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  borrowing Borrowing? @relation(fields: [borrowingId], references: [id], onDelete: SetNull)
+  fineLevel FineLevel  @relation(fields: [fineLevelId], references: [id], onDelete: Restrict)
+
+  @@map("fines")
+  @@schema("public")
+}
